@@ -89,3 +89,96 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+const form = document.querySelector('#apply form') || document.querySelector('form');
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYED_ID/exec';
+
+if (form) {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const formData = new FormData(form);
+    const payload = Object.fromEntries(formData.entries());
+
+    try {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors', // Apps Script Web App-এর জন্য সাধারণত লাগে
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      alert('আবেদনটি সফলভাবে জমা হয়েছে। PDF ইমেইলে পাঠানো হচ্ছে।');
+      form.reset();
+    } catch (err) {
+      alert('জমা দিতে সমস্যা হয়েছে, অনুগ্রহ করে আবার চেষ্টা করুন।');
+    }
+  });
+}
+const BIDROHI_SCRIPT_URL =
+  typeof APPS_SCRIPT_URL !== 'undefined'
+    ? APPS_SCRIPT_URL
+    : 'https://script.google.com/macros/s/AKfycbx8FdC4uibvo1UIdf5uAoikuFBy9jsgSSSHXKsEq3cgOPgLOgnhI2ZqWM0Mi61kMZgK/exec';
+
+const BIDROHI_NOTICE_DEFAULT_LINK =
+  'https://ammaribteshamtalha-star.github.io/bidrohi-website/#notices';
+
+async function sendBidrohiPayload(payload) {
+  await fetch(BIDROHI_SCRIPT_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+async function registerMemberInSheet(memberData = {}) {
+  await sendBidrohiPayload({
+    type: 'member_application',
+    name: memberData.name || '',
+    email: memberData.email || '',
+    phone: memberData.phone || '',
+    address: memberData.address || '',
+    department: memberData.department || ''
+  });
+}
+
+async function notifyMembersAboutNotice(noticeData = {}) {
+  await sendBidrohiPayload({
+    type: 'publish_notice',
+    title: noticeData.title || 'নতুন বিজ্ঞপ্তি',
+    body: noticeData.body || '',
+    link: noticeData.link || BIDROHI_NOTICE_DEFAULT_LINK
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const noticeForm =
+    document.querySelector('#noticeForm') ||
+    document.querySelector('form[data-bidrohi="notice"]');
+
+  if (noticeForm && !noticeForm.dataset.bidrohiNoticeBound) {
+    noticeForm.dataset.bidrohiNoticeBound = 'true';
+    noticeForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const submitBtn = noticeForm.querySelector('button[type="submit"], input[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        const fd = new FormData(noticeForm);
+        const title = String(fd.get('title') || '').trim();
+        const body = String(fd.get('body') || fd.get('message') || '').trim();
+        const link = String(fd.get('link') || BIDROHI_NOTICE_DEFAULT_LINK).trim();
+
+        await notifyMembersAboutNotice({ title, body, link });
+
+        alert('বিজ্ঞপ্তি পাঠানো হয়েছে (ইমেইল ও WhatsApp লিংক আপডেট হয়েছে)।');
+        noticeForm.reset();
+      } catch (err) {
+        alert('বিজ্ঞপ্তি পাঠাতে সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+  }
+});
